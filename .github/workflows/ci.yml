@@ -20,7 +20,13 @@ jobs:
   build:
     strategy:
       matrix:
-        os: [ "windows-latest", "ubuntu-latest" ]
+        include:
+        - os: "windows-latest"
+          target: "x86_64-pc-windows-msvc"
+        - os: "ubuntu-latest"
+          target: "x86_64-unknown-linux-gnu"
+        - os: "macos-15"
+          target: "aarch64-apple-darwin"
 
     runs-on: ${{ matrix.os }}
 
@@ -29,6 +35,8 @@ jobs:
     
     - name: Setup Rust
       uses: dtolnay/rust-toolchain@nightly
+      with:
+        targets: ${{ matrix.target }}
 
     - name: Cache
       uses: Swatinem/rust-cache@v2
@@ -42,13 +50,17 @@ jobs:
           libxkbcommon-dev \
           libxkbcommon-x11-dev
 
+    - name: Verify Apple Silicon runner
+      if: runner.os == 'macOS'
+      run: test "$(uname -m)" = "arm64"
+
     - name: Build
-      run: cargo build --release
+      run: cargo build --release --target ${{ matrix.target }}
 
     - name: Upload
       uses: actions/upload-artifact@v4
       with:
-        name: KeyOverlay-${{ matrix.os }}
+        name: KeyOverlay-${{ matrix.target }}
         path: |
-          target/release/KeyOverlay
-          target/release/KeyOverlay.exe
+          target/${{ matrix.target }}/release/KeyOverlay
+          target/${{ matrix.target }}/release/KeyOverlay.exe
